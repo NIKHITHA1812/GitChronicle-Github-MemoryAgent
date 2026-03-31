@@ -1,7 +1,11 @@
 import os
 import json
 import numpy as np
-from sentence_transformers import SentenceTransformer
+
+try:
+    from sentence_transformers import SentenceTransformer
+except Exception:
+    SentenceTransformer = None
 
 # We use a singleton-like lazy loader for the model to save memory
 _embedding_model = None
@@ -9,12 +13,17 @@ _embedding_model = None
 def get_embedding_model():
     global _embedding_model
     if _embedding_model is None:
+        if SentenceTransformer is None:
+            return None
         try:
             _embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
         except Exception:
             import warnings
             warnings.warn("Network unavailable. Loading Vector Store model from local cache.")
-            _embedding_model = SentenceTransformer('all-MiniLM-L6-v2', local_files_only=True)
+            try:
+                _embedding_model = SentenceTransformer('all-MiniLM-L6-v2', local_files_only=True)
+            except Exception:
+                _embedding_model = None
     return _embedding_model
 
 class JSONVectorStore:
@@ -91,14 +100,18 @@ class JSONVectorStore:
             return
 
         model = get_embedding_model()
-        
         texts = [item["text"] for item in all_data]
-        print(f"Generating embeddings for {len(texts)} total chunks...")
-        embeddings = model.encode(texts)
+        embeddings = []
+
+        if model is not None:
+            print(f"Generating embeddings for {len(texts)} total chunks...")
+            embeddings = model.encode(texts).tolist()
+        else:
+            print("SentenceTransformer not available; saving chunks without embeddings.")
 
         db_data = {
             "items": all_data,
-            "embeddings": embeddings.tolist()
+            "embeddings": embeddings
         }
 
         with open(db_path, "w", encoding="utf-8") as f:
@@ -117,8 +130,21 @@ class JSONVectorStore:
         items = db_data.get("items", [])
         embeddings = np.array(db_data.get("embeddings", []))
         
-        if not items or len(embeddings) == 0:
+        if not items:
             return []
+
+        # Fallback lexical search when embeddings are unavailable.
+        if len(embeddings) == 0:
+            query_terms = [t for t in query.lower().split() if t]
+            if sha:
+                items = [item for item in items if item.get("sha") == sha] or items
+
+            def lexical_score(text):
+                lowered = text.lower()
+                return sum(1 for term in query_terms if term in lowered)
+
+            ranked = sorted(items, key=lambda item: lexical_score(item.get("text", "")), reverse=True)
+            return [item.get("text", "") for item in ranked[:top_k]]
 
         # If SHA is provided, prioritize or filter chunks from that commit
         if sha:
@@ -131,6 +157,8 @@ class JSONVectorStore:
                 
                 # Perform search on filtered set
                 model = get_embedding_model()
+                if model is None:
+                    return [item["text"] for item in filtered_items[:top_k]]
                 query_embedding = model.encode([query])[0]
                 
                 norm_query = np.linalg.norm(query_embedding)
@@ -146,6 +174,8 @@ class JSONVectorStore:
 
         # General search fallback
         model = get_embedding_model()
+        if model is None:
+            return [item["text"] for item in items[:top_k]]
         query_embedding = model.encode([query])[0]
         
         norm_query = np.linalg.norm(query_embedding)

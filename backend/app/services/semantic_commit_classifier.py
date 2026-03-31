@@ -1,18 +1,26 @@
-from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
 import numpy as np
+import warnings
+
+try:
+    from sentence_transformers import SentenceTransformer
+except Exception:
+    SentenceTransformer = None
 
 
 class SemanticCommitClassifier:
 
     def __init__(self):
-        # Load embedding model
-        try:
-            self.model = SentenceTransformer('all-MiniLM-L6-v2')
-        except Exception:
-            import warnings
-            warnings.warn("Network unavailable. Loading SentenceTransformer from local cache.")
-            self.model = SentenceTransformer('all-MiniLM-L6-v2', local_files_only=True)
+        # Load embedding model if available; fallback to rule-based mode otherwise.
+        self.model = None
+        if SentenceTransformer is not None:
+            try:
+                self.model = SentenceTransformer('all-MiniLM-L6-v2')
+            except Exception:
+                try:
+                    warnings.warn("Network unavailable. Loading SentenceTransformer from local cache.")
+                    self.model = SentenceTransformer('all-MiniLM-L6-v2', local_files_only=True)
+                except Exception:
+                    self.model = None
 
         # Categories with better coverage (IMPORTANT)
         self.categories = {
@@ -70,8 +78,8 @@ class SemanticCommitClassifier:
             ]
         }
 
-        # Precompute category embeddings
-        self.category_embeddings = self._encode_categories()
+        # Precompute category embeddings only when embedding model is available.
+        self.category_embeddings = self._encode_categories() if self.model else {}
 
     def _encode_categories(self):
         embeddings = {}
@@ -81,6 +89,14 @@ class SemanticCommitClassifier:
             embeddings[category] = np.mean(emb, axis=0)
 
         return embeddings
+
+    def _rule_based_classify(self, message: str):
+        scores = {}
+        for category, examples in self.categories.items():
+            # Score by count of exact phrase hits, with a tiny prior to avoid ties everywhere.
+            hit_count = sum(1 for phrase in examples if phrase in message)
+            scores[category] = 0.05 + hit_count
+        return scores
 
     def _preprocess_message(self, message: str) -> str:
         """
@@ -109,18 +125,18 @@ class SemanticCommitClassifier:
         if not message:
             return "other", {}
 
-        message_embedding = self.model.encode([message])[0]
-
         scores = {}
+        if self.model:
+            message_embedding = self.model.encode([message])[0]
 
-        # Compute similarity with each category
-        for category, cat_embedding in self.category_embeddings.items():
-            score = cosine_similarity(
-                [message_embedding],
-                [cat_embedding]
-            )[0][0]
-
-            scores[category] = float(score)
+            # Compute similarity with each category
+            for category, cat_embedding in self.category_embeddings.items():
+                numerator = float(np.dot(message_embedding, cat_embedding))
+                denominator = float(np.linalg.norm(message_embedding) * np.linalg.norm(cat_embedding))
+                score = numerator / denominator if denominator else 0.0
+                scores[category] = score
+        else:
+            scores = self._rule_based_classify(message)
 
         # Sort by score
         sorted_scores = dict(

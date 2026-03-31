@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import './TypeDistribution.css';
 
 const TYPE_COLORS = {
@@ -15,17 +14,18 @@ const TYPE_COLORS = {
 
 export default function TypeDistribution() {
   const data = JSON.parse(localStorage.getItem('repoData'));
+  const commits = data?.commits || [];
 
-  if (!data || !data.commits) return <h2 className="container">No Data (Go to Dashboard)</h2>;
+  if (!data || commits.length === 0) return <h2 className="container">No Data (Go to Dashboard)</h2>;
 
-  const typeCounts = useMemo(() => {
+  const typeCounts = (() => {
     const counts = {};
-    data.commits.forEach(commit => {
-      const type = (commit.type || 'other').toLowerCase();
+    commits.forEach((commit) => {
+      const type = (commit.type || "other").toLowerCase();
       counts[type] = (counts[type] || 0) + 1;
     });
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  }, [data.commits]);
+  })();
 
   const totalClassified = typeCounts.reduce((acc, curr) => acc + curr[1], 0);
 

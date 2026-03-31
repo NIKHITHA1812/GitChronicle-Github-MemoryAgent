@@ -2,41 +2,24 @@ import { Link } from "react-router-dom";
 
 export default function Navbar() {
   return (
-    <div style={styles.nav}>
-      <Link to="/" style={{ textDecoration: 'none', color: 'white' }}>
-        <h2>🚀 GitChronicle</h2>
-      </Link>
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-[#30363d] bg-[#0d1117]">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
+        <Link to="/" className="text-white no-underline">
+          <div className="flex items-center gap-2 text-lg font-semibold tracking-wide">
+            <span aria-hidden="true">🚀</span>
+            <span>GitChronicle</span>
+          </div>
+        </Link>
 
-      <div style={styles.links}>
-        <Link to="/" style={styles.link}>Dashboard</Link>
-        <Link to="/insights" style={styles.link}>Insights</Link>
-        <Link to="/phases" style={styles.link}>Phases</Link>
-        <Link to="/commits" style={styles.link}>Commits</Link>
-        <Link to="/type-distribution" style={styles.link}>Type Dist</Link>
-        <Link to="/commit-explanation" style={styles.link}>Explain Commit</Link>
+        <nav className="hidden items-center gap-6 md:flex">
+          <Link to="/" className="text-sm font-medium text-[#c9d1d9] transition hover:text-white">Dashboard</Link>
+          <Link to="/insights" className="text-sm font-medium text-[#c9d1d9] transition hover:text-white">Insights</Link>
+          <Link to="/phases" className="text-sm font-medium text-[#c9d1d9] transition hover:text-white">Phases</Link>
+          <Link to="/commits" className="text-sm font-medium text-[#c9d1d9] transition hover:text-white">Commits</Link>
+          <Link to="/type-distribution" className="text-sm font-medium text-[#c9d1d9] transition hover:text-white">Type Dist</Link>
+          <Link to="/commit-explanation" className="text-sm font-medium text-[#c9d1d9] transition hover:text-white">Explain Commit</Link>
+        </nav>
       </div>
-    </div>
+    </header>
   );
 }
-
-const styles = {
-  nav: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: "15px 30px",
-    background: "#020617",
-    borderBottom: "1px solid #334155",
-  },
-  links: {
-    display: "flex",
-    gap: "20px",
-  },
-  link: {
-    color: "#cbd5e1",
-    textDecoration: "none",
-    fontSize: "16px",
-    fontWeight: "500",
-    transition: "color 0.2s",
-  }
-};

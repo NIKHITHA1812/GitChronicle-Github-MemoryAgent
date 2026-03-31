@@ -18,3 +18,18 @@ export const analyzeCommit = async (repoUrl: string, sha: string) => {
   });
   return response.data;
 };
+
+export const explainCommit = async (repoUrl: string, sha: string) => {
+  const response = await API.post("/explain-commit", {
+    repo_url: repoUrl,
+    sha,
+  });
+  return response.data;
+};
+
+export const explainProject = async (repoUrl: string) => {
+  const response = await API.post("/explain-project", {
+    repo_url: repoUrl,
+  });
+  return response.data;
+};
